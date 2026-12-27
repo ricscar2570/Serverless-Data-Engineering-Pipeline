@@ -8,7 +8,7 @@ python -m unittest discover -s tests -v
 
 Package both lambda_function.py and energy_contract.py from backend/lambda_functions/data_ingestion together. Use a boto3 version exposing S3 PutObject IfNoneMatch. Set ENERGY_BUCKET consistently for ingestion and Glue, with read access to compare retries. Objects under raw-data/ use an event ID digest. Replays return 200, conflicting readings return 409, invalid inputs return 400, storage errors propagate. Existing root objects remain untouched. Backfill old root keys separately before relying on Glue history. The supplied Glue script still performs a full overwrite of processed-data/ and has not run on AWS.
 
-Use a globally unique event_id or emit at most one sample per device per millisecond. Legacy device_id, value in kWh and timezone-aware timestamp fields are retained. The energy.v1 contract stores integer Wh, UTC milliseconds and a sensor ID. Kinesis records use base64 and the previous JSON test envelope remains supported.
+Use a globally unique event_id or emit at most one sample per device per millisecond. Legacy device_id, value in kWh and timestamp fields are retained. Naive ISO timestamps from the legacy device_id format are interpreted as UTC. The energy.v1 contract stores integer Wh, UTC milliseconds and a sensor ID. Kinesis records use base64 and the previous JSON test envelope remains supported.
 
 ## Original project notes · historical scope
 
