@@ -1,3 +1,17 @@
+# EnergyStream · Serverless ingestion adapter
+
+This repository hosts the optional serverless path for [EnergyStream](https://github.com/ricscar2570/AWS-Energy-Data-Platform). The local tests below use only Python and synthetic readings. CI never invokes the historical cloud tests, deployment helpers or SageMaker jobs. Those require external infrastructure and may incur charges.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Package both lambda_function.py and energy_contract.py from backend/lambda_functions/data_ingestion together. Use a boto3 version exposing S3 PutObject IfNoneMatch. Set ENERGY_BUCKET consistently for ingestion and Glue, with read access to compare retries. Objects under raw-data/ use an event ID digest. Replays return 200, conflicting readings return 409, invalid inputs return 400, storage errors propagate. Existing root objects remain untouched. Backfill old root keys separately before relying on Glue history. The supplied Glue script still performs a full overwrite of processed-data/ and has not run on AWS.
+
+Use a globally unique event_id or emit at most one sample per device per millisecond. Legacy device_id, value in kWh and timezone-aware timestamp fields are retained. The energy.v1 contract stores integer Wh, UTC milliseconds and a sensor ID. Kinesis records use base64 and the previous JSON test envelope remains supported.
+
+## Original project notes · historical scope
+
 # 🚀 Serverless Data Engineering Pipeline
 
 A **scalable, serverless data engineering pipeline** designed for **real-time data ingestion, transformation, and machine learning**. Built on **AWS**, this architecture enables automated ETL, real-time processing, and seamless data visualization.

@@ -1,14 +1,12 @@
+import base64
 import json
 import logging
 
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
 
 def lambda_handler(event, context):
     for record in event["Records"]:
-        payload = json.loads(record["kinesis"]["data"])
-        logger.info(f"Dati ricevuti: {payload}")
-
-        # Logica di elaborazione del record
-        # Qui puoi implementare ulteriori operazioni sul payload
-
+        data = record["kinesis"]["data"]
+        # Accept the previous direct JSON test envelope as well as native Kinesis.
+        raw = data if data.lstrip().startswith("{") else base64.b64decode(data, validate=True)
+        payload = json.loads(raw)
+        logging.info("Received reading from %s", payload.get("sensor_id", payload.get("device_id")))
