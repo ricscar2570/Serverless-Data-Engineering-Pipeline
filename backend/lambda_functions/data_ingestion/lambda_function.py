@@ -1,33 +1,30 @@
-from pydantic import BaseModel, ValidationError
-import boto3
+"""Package with energy_contract.py. Conditional PUT preserves the first event."""
 import json
-import logging
 import os
+if __package__:
+    from .energy_contract import key, normalize
+else:
+    from energy_contract import key, normalize
 
-sns_client = boto3.client("sns")
-s3 = boto3.client("s3")
-logs_client = boto3.client("logs")
 
-LOG_GROUP = os.getenv("LOG_GROUP_NAME", "ServerlessPipelineLogs")
-LOG_STREAM = os.getenv("LOG_STREAM_NAME", "LambdaExecution")
-
-class DataPayload(BaseModel):
-    device_id: str
-    value: float
-    timestamp: str
-
-def lambda_handler(event, context):
+def lambda_handler(event, context, s3=None):
     try:
         data = json.loads(event["body"])
-        validated_data = DataPayload(**data)
-
-        s3.put_object(
-            Bucket="data-lake-serverless",
-            Key=f"processed-data-{validated_data.device_id}.json",
-            Body=json.dumps(data)
-        )
-
-        return {"statusCode": 200, "body": "Successo"}
-    
-    except ValidationError as e:
+        row = normalize(data)
+    except (ValueError, KeyError, TypeError):
         return {"statusCode": 400, "body": "Errore di validazione"}
+    if s3 is None:
+        import boto3
+        s3 = boto3.client("s3")
+    location = dict(Bucket=os.getenv("ENERGY_BUCKET", "data-lake-serverless"), Key=key(row))
+    # Preserve the device, value and timestamp columns expected by Glue.
+    body = {**data, **row}
+    try:
+        s3.put_object(**location, Body=json.dumps(body).encode(), IfNoneMatch="*")
+    except Exception as exc:
+        if getattr(exc, "response", {}).get("Error", {}).get("Code") != "PreconditionFailed":
+            raise
+        prior = json.loads(s3.get_object(**location)["Body"].read())
+        if normalize(prior) != row:
+            return {"statusCode": 409, "body": "Conflicting event ID"}
+    return {"statusCode": 200, "body": "Successo"}
